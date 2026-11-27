@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMART PdP JMSK — Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f4f8; color: #1a2332; font-size: 14px; }
+
+  /* ── Header ── */
+  .header { background: linear-gradient(135deg, #1F4E79 0%, #2E75B6 100%); color: #fff; padding: 24px 32px; }
+  .header h1 { font-size: 26px; font-weight: 700; letter-spacing: 1px; }
+  .header h2 { font-size: 14px; font-weight: 400; opacity: .85; margin-top: 4px; }
+  .header-meta { display: flex; gap: 32px; margin-top: 12px; font-size: 12px; opacity: .8; }
+
+  /* ── Nav tabs ── */
+  .tabs { display: flex; background: #fff; border-bottom: 2px solid #2E75B6; padding: 0 32px; overflow-x: auto; }
+  .tab { padding: 12px 20px; cursor: pointer; font-weight: 600; color: #555; border-bottom: 3px solid transparent; white-space: nowrap; transition: all .2s; }
+  .tab:hover { color: #2E75B6; }
+  .tab.active { color: #1F4E79; border-bottom-color: #1F4E79; }
+
+  /* ── Page sections ── */
+  .page { display: none; padding: 24px 32px; }
+  .page.active { display: block; }
+
+  /* ── KPI cards ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .kpi { background: #fff; border-radius: 10px; padding: 18px 20px; border-left: 5px solid #2E75B6; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .kpi.green { border-left-color: #70AD47; }
+  .kpi.orange { border-left-color: #ED7D31; }
+  .kpi.red { border-left-color: #C00000; }
+  .kpi-val { font-size: 28px; font-weight: 700; color: #1F4E79; }
+  .kpi-val.green { color: #375623; }
+  .kpi-val.orange { color: #833C00; }
+  .kpi-val.red { color: #C00000; }
+  .kpi-label { font-size: 11px; color: #666; margin-top: 4px; }
+
+  /* ── Section title ── */
+  .section-title { font-size: 15px; font-weight: 700; color: #1F4E79; margin: 24px 0 12px; padding-bottom: 6px; border-bottom: 2px solid #BDD7EE; }
+
+  /* ── Chart containers ── */
+  .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; margin-bottom: 24px; }
+  .chart-box { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .chart-box h3 { font-size: 13px; font-weight: 600; color: #1F4E79; margin-bottom: 14px; }
+  .chart-box canvas { max-height: 280px; }
+
+  /* ── Summary table ── */
+  .summary-table { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 24px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { background: #1F4E79; color: #fff; padding: 10px 14px; font-size: 12px; text-align: center; }
+  thead th:first-child { text-align: left; }
+  tbody td { padding: 9px 14px; border-bottom: 1px solid #e8edf3; font-size: 13px; text-align: center; }
+  tbody td:first-child { text-align: left; font-weight: 500; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:nth-child(even) { background: #f7f9fc; }
+  tbody tr.total-row td { background: #BDD7EE; font-weight: 700; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: #E2EFDA; color: #375623; }
+  .badge-orange { background: #FCE4D6; color: #843c00; }
+  .badge-blue { background: #DEEAF1; color: #1F4E79; }
+
+  /* ── Attendance table ── */
+  .att-filter { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .att-filter select, .att-filter input { padding: 7px 12px; border: 1px solid #c8d6e5; border-radius: 6px; font-size: 13px; outline: none; }
+  .att-filter select:focus, .att-filter input:focus { border-color: #2E75B6; }
+  .tbl-scroll { overflow-x: auto; }
+  #att-table tbody tr:hover { background: #eef4fb !important; }
+
+  /* ── RM cards ── */
+  .rm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .rm-card { background: #fff; border-radius: 10px; padding: 18px 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); border-top: 4px solid #2E75B6; }
+  .rm-card h4 { font-size: 15px; font-weight: 700; color: #1F4E79; }
+  .rm-card .rm-name { font-size: 12px; color: #555; margin: 4px 0 10px; }
+  .rm-card .rm-info { font-size: 12px; color: #444; line-height: 1.8; }
+  .rm-card .rm-info span { font-weight: 600; }
+
+  /* ── Progress bar ── */
+  .prog-wrap { background: #e8edf3; border-radius: 6px; height: 10px; margin-top: 2px; }
+  .prog-bar { height: 10px; border-radius: 6px; }
+
+  /* ── Footer ── */
+  footer { text-align: center; padding: 20px; font-size: 11px; color: #999; border-top: 1px solid #e0e7ef; margin-top: 12px; background: #fff; }
+
+  @media(max-width:600px) {
+    .header { padding: 16px; }
+    .page { padding: 16px; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════════════════════════════ -->
+<div class="header">
+  <h1>SMART PdP JMSK</h1>
+  <h2>Dashboard Perkembangan Pengajaran dan Pembelajaran</h2>
+  <div class="header-meta">
+    <span>📅 Sesi I, 2026/2027</span>
+    <span>🏫 Jabatan Matematik, Sains &amp; Komputer (JMSK)</span>
+    <span>👩‍🏫 Pensyarah: Razzatul Iza Zurita bt Rasalli</span>
+    <span>📆 Dikemaskini: November 2026</span>
+  </div>
+</div>
+
+<!-- ══ TABS ═════════════════════════════════════════════════════════════ -->
+<div class="tabs">
+  <div class="tab active" onclick="showPage('ringkasan')">📊 Ringkasan</div>
+  <div class="tab" onclick="showPage('kehadiran')">✅ Kehadiran</div>
+  <div class="tab" onclick="showPage('markah')">📝 Markah PB</div>
+  <div class="tab" onclick="showPage('pbpa')">🎓 PBPA</div>
+  <div class="tab" onclick="showPage('kursus')">📋 Kursus &amp; RM</div>
+  <div class="tab" onclick="showPage('rm')">📚 Rancangan Mengajar</div>
+</div>
+
+<!-- ══ PAGE: RINGKASAN ════════════════════════════════════════════════= -->
+<div id="page-ringkasan" class="page active">
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-val">93</div><div class="kpi-label">Jumlah Pelajar (3 kelas)</div></div>
+    <div class="kpi green"><div class="kpi-val green">98.3%</div><div class="kpi-label">Purata Kehadiran Keseluruhan</div></div>
+    <div class="kpi"><div class="kpi-val">83.9%</div><div class="kpi-label">Purata Markah PB Keseluruhan</div></div>
+    <div class="kpi"><div class="kpi-val">28</div><div class="kpi-label">Jumlah Sesi Kehadiran</div></div>
+    <div class="kpi"><div class="kpi-val">4</div><div class="kpi-label">Kursus (RM)</div></div>
+  </div>
+
+  <div class="section-title">Ringkasan Kelas</div>
+  <div class="summary-table">
+    <table>
+      <thead>
+        <tr>
+          <th>Kelas</th>
+          <th>Bil. Pelajar</th>
+          <th>Jumlah Sesi</th>
+          <th>% Kehadiran (Avg)</th>
+          <th>Purata Markah PB</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>DPC 1B</td>
+          <td>36</td>
+          <td>28</td>
+          <td><span class="badge badge-green">98.1%</span></td>
+          <td><span class="badge badge-blue">82.5%</span></td>
+          <td><span class="badge badge-green">Baik</span></td>
+        </tr>
+        <tr>
+          <td>DPE 1A</td>
+          <td>25</td>
+          <td>28</td>
+          <td><span class="badge badge-green">97.9%</span></td>
+          <td><span class="badge badge-blue">85.3%</span></td>
+          <td><span class="badge badge-green">Baik</span></td>
+        </tr>
+        <tr>
+          <td>FTV 1E</td>
+          <td>32</td>
+          <td>28</td>
+          <td><span class="badge badge-green">98.5%</span></td>
+          <td><span class="badge badge-blue">83.8%</span></td>
+          <td><span class="badge badge-green">Baik</span></td>
+        </tr>
+        <tr class="total-row">
+          <td>JUMLAH / PURATA</td>
+          <td>93</td>
+          <td>28</td>
+          <td>98.3%</td>
+          <td>83.9%</td>
+          <td>—</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-box">
+      <h3>Perbandingan Purata Markah PB (%) Antara Kelas</h3>
+      <canvas id="chartPB"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Peratus Kehadiran Mengikut Kelas</h3>
+      <canvas id="chartHadir"></canvas>
+    </div>
+  </div>
+
+  <div class="section-title">Pemerhatian Utama</div>
+  <div class="summary-table">
+    <table>
+      <thead><tr><th>Komponen PB</th><th>DPC 1B</th><th>DPE 1A</th><th>FTV 1E</th><th>Pemerhatian</th></tr></thead>
+      <tbody>
+        <tr><td>Quiz 1 (/10)</td><td>76.0%</td><td>73.0%</td><td>71.0%</td><td><span class="badge badge-orange">Sederhana</span></td></tr>
+        <tr><td>Quiz 2 (/10)</td><td>85.0%</td><td>83.0%</td><td>93.0%</td><td><span class="badge badge-green">Baik</span></td></tr>
+        <tr><td>EOC 1 (/30)</td><td>80.0%</td><td>92.0%</td><td>96.0%</td><td><span class="badge badge-green">Baik</span></td></tr>
+        <tr><td>EOC 2 (/30)</td><td>88.0%</td><td>87.0%</td><td>99.0%</td><td><span class="badge badge-green">Baik</span></td></tr>
+        <tr><td>EOC 3 (/30)</td><td>85.0%</td><td>93.0%</td><td>—</td><td><span class="badge badge-green">Baik</span></td></tr>
+        <tr><td>Discussion 1 (/100)</td><td>93.0%</td><td>99.0%</td><td>90.0%</td><td><span class="badge badge-green">Sangat Baik</span></td></tr>
+        <tr><td>Discussion 2 (/100)</td><td>96.0%</td><td>99.0%</td><td>88.0%</td><td><span class="badge badge-green">Sangat Baik</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ PAGE: KEHADIRAN ════════════════════════════════════════════════= -->
+<div id="page-kehadiran" class="page">
+  <div class="kpi-grid">
+    <div class="kpi green"><div class="kpi-val green">98.1%</div><div class="kpi-label">Purata Kehadiran DPC 1B</div></div>
+    <div class="kpi green"><div class="kpi-val green">97.9%</div><div class="kpi-label">Purata Kehadiran DPE 1A</div></div>
+    <div class="kpi green"><div class="kpi-val green">98.5%</div><div class="kpi-label">Purata Kehadiran FTV 1E</div></div>
+    <div class="kpi"><div class="kpi-val">28</div><div class="kpi-label">Jumlah Sesi (Jun–Okt 2026)</div></div>
+  </div>
+
+  <div class="section-title">Rekod Kehadiran Pelajar</div>
+  <div class="att-filter">
+    <select id="filter-kelas" onchange="filterTable()">
+      <option value="">Semua Kelas</option>
+      <option value="DPC 1B">DPC 1B</option>
+      <option value="DPE 1A">DPE 1A</option>
+      <option value="FTV 1E">FTV 1E</option>
+    </select>
+    <input type="text" id="filter-nama" placeholder="Cari nama pelajar..." oninput="filterTable()" style="min-width:220px">
+  </div>
+  <div class="summary-table tbl-scroll">
+    <table id="att-table">
+      <thead>
+        <tr>
+          <th>Bil</th>
+          <th>No. Pendaftaran</th>
+          <th>Nama Pelajar</th>
+          <th>Kelas</th>
+          <th>Hadir/Sesi</th>
+          <th>% Kehadiran</th>
+        </tr>
+      </thead>
+      <tbody id="att-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ PAGE: MARKAH PB ════════════════════════════════════════════════= -->
+<div id="page-markah" class="page">
+  <div class="kpi-grid">
+    <div class="kpi green"><div class="kpi-val green">95.3%</div><div class="kpi-label">Purata Discussion (avg)</div></div>
+    <div class="kpi"><div class="kpi-val">87.7%</div><div class="kpi-label">Purata EOC (avg)</div></div>
+    <div class="kpi"><div class="kpi-val">78.7%</div><div class="kpi-label">Purata Quiz (avg)</div></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-box">
+      <h3>Trend Markah PB — DPC 1B</h3>
+      <canvas id="chartPB_DPC"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Trend Markah PB — DPE 1A</h3>
+      <canvas id="chartPB_DPE"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Trend Markah PB — FTV 1E</h3>
+      <canvas id="chartPB_FTV"></canvas>
+    </div>
+  </div>
+
+  <div class="att-filter" style="margin-bottom:16px">
+    <select id="pb-select" onchange="showPB(this.value)">
+      <option value="DPC1B">DPC 1B — DBM 10163</option>
+      <option value="DPE1A">DPE 1A — DBM 10163</option>
+      <option value="FTV1E">FTV 1E — FB 20154</option>
+    </select>
+  </div>
+
+  <div class="section-title" id="pb-title">Markah PB Pelajar — DPC 1B (Sampel 10 pelajar pertama)</div>
+  <div class="summary-table tbl-scroll">
+    <table>
+      <thead id="pb-thead"></thead>
+      <tbody id="pb-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ PAGE: PBPA ═════════════════════════════════════════════════════= -->
+<div id="page-pbpa" class="page">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-val">3</div><div class="kpi-label">Kelas Menduduki Peperiksaan Akhir</div></div>
+    <div class="kpi"><div class="kpi-val">93</div><div class="kpi-label">Jumlah Calon</div></div>
+    <div class="kpi"><div class="kpi-val">I, 2026/2027</div><div class="kpi-label">Sesi Peperiksaan</div></div>
+    <div class="kpi"><div class="kpi-val">JMSK</div><div class="kpi-label">Jabatan</div></div>
+  </div>
+
+  <div class="section-title">Maklumat Peperiksaan Akhir</div>
+  <div class="summary-table">
+    <table>
+      <thead>
+        <tr><th>Kod Kursus</th><th>Nama Kursus</th><th>Kelas</th><th>Bil. Calon</th><th>Sesi</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>DBM 10163</td><td>Engineering Mathematics 1</td><td>DPC 1B</td><td>36</td><td>I, 2026/2027</td></tr>
+        <tr><td>DBM 10163</td><td>Engineering Mathematics 1</td><td>DPE 1A</td><td>25</td><td>I, 2026/2027</td></tr>
+        <tr><td>FB 20154</td><td>Mathematics 1</td><td>FTV 1E</td><td>32</td><td>I, 2026/2027</td></tr>
+        <tr class="total-row"><td colspan="3">JUMLAH</td><td>93</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section-title">Fail Sumber Data PBPA</div>
+  <div class="rm-grid">
+    <div class="rm-card">
+      <h4>PELAJAR DPC 1B.xlsx</h4>
+      <div class="rm-name">Sheet: PBPA</div>
+      <div class="rm-info">
+        <span>Kelas:</span> DPC 1B<br>
+        <span>Kursus:</span> DBM 10163<br>
+        <span>Jumlah Calon:</span> 36<br>
+        <span>Format:</span> Borang Markah Peperiksaan Akhir
+      </div>
+    </div>
+    <div class="rm-card">
+      <h4>PELAJAR DPE 1A.xlsx</h4>
+      <div class="rm-name">Sheet: PBPA</div>
+      <div class="rm-info">
+        <span>Kelas:</span> DPE 1A<br>
+        <span>Kursus:</span> DBM 10163<br>
+        <span>Jumlah Calon:</span> 25<br>
+        <span>Format:</span> Borang Markah Peperiksaan Akhir
+      </div>
+    </div>
+    <div class="rm-card">
+      <h4>PELAJAR FTV 1E.xlsx</h4>
+      <div class="rm-name">Sheet: PBPA</div>
+      <div class="rm-info">
+        <span>Kelas:</span> FTV 1E<br>
+        <span>Kursus:</span> FB 20154<br>
+        <span>Jumlah Calon:</span> 32<br>
+        <span>Format:</span> Borang Markah Peperiksaan Akhir
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PAGE: RANCANGAN MENGAJAR ═══════════════════════════════════════= -->
+<!-- ══ PAGE: KURSUS & RM ══════════════════════════════════════════════= -->
+<div id="page-kursus" class="page">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-val">3</div><div class="kpi-label">Kursus (Fail RM)</div></div>
+    <div class="kpi"><div class="kpi-val">3</div><div class="kpi-label">Kelas Diajar</div></div>
+    <div class="kpi"><div class="kpi-val">93</div><div class="kpi-label">Jumlah Pelajar</div></div>
+    <div class="kpi"><div class="kpi-val">6</div><div class="kpi-label">Fail Sumber</div></div>
+  </div>
+
+  <div class="section-title">Senarai Kursus &amp; Fail RM</div>
+  <div class="rm-grid">
+    <div class="rm-card">
+      <h4>DBM 10163</h4>
+      <div class="rm-name">Engineering Mathematics 1</div>
+      <div class="rm-info">
+        <span>Kelas:</span> DPC 1B, DPE 1A<br>
+        <span>Fail:</span> RM DBM10163.xlsx<br>
+        <span>Sheet:</span> RM-SLT, DPE1A-DPC1B, checklist PB
+      </div>
+    </div>
+    <div class="rm-card">
+      <h4>DBM 20173</h4>
+      <div class="rm-name">Engineering Mathematics 2</div>
+      <div class="rm-info">
+        <span>Kelas:</span> DCE 2D, DPC 2A<br>
+        <span>Fail:</span> RM DBM20173.xlsx<br>
+        <span>Sheet:</span> RM, DCE2D-DPC2A, Detail
+      </div>
+    </div>
+    <div class="rm-card">
+      <h4>FB 20154</h4>
+      <div class="rm-name">Mathematics 1</div>
+      <div class="rm-info">
+        <span>Kelas:</span> FTV 2B, FTV 2E<br>
+        <span>Fail:</span> RM FB20154.xlsx<br>
+        <span>Sheet:</span> RM, FTV2B-FTV2E, Detail
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Ringkasan Kursus Mengikut Kelas</div>
+  <div class="summary-table">
+    <table>
+      <thead>
+        <tr><th>Kod Kursus</th><th>Nama Kursus</th><th>Kelas</th><th>Bil. Pelajar</th><th>Fail RM</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>DBM 10163</td><td>Engineering Mathematics 1</td><td>DPC 1B</td><td>36</td><td>RM DBM10163.xlsx</td></tr>
+        <tr><td>DBM 10163</td><td>Engineering Mathematics 1</td><td>DPE 1A</td><td>25</td><td>RM DBM10163.xlsx</td></tr>
+        <tr><td>FB 20154</td><td>Mathematics 1</td><td>FTV 1E</td><td>32</td><td>RM FB20154.xlsx</td></tr>
+        <tr><td>DBM 20173</td><td>Engineering Mathematics 2</td><td>DCE 2D, DPC 2A</td><td>—</td><td>RM DBM20173.xlsx</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ PAGE: RANCANGAN MENGAJAR ══════════════════════════════════════= -->
+<div id="page-rm" class="page">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-val" id="rm-kpi-minggu">14</div><div class="kpi-label">Minggu Pengajaran</div></div>
+    <div class="kpi"><div class="kpi-val" id="rm-kpi-jam">56</div><div class="kpi-label">Jumlah Jam</div></div>
+    <div class="kpi"><div class="kpi-val" id="rm-kpi-clo">3</div><div class="kpi-label">CLO</div></div>
+    <div class="kpi"><div class="kpi-val" id="rm-kpi-topik">6</div><div class="kpi-label">Topik Utama</div></div>
+  </div>
+
+  <div class="att-filter" style="margin-bottom:16px">
+    <select id="rm-select" onchange="showRM(this.value)">
+      <option value="DBM10163">DBM 10163 — Engineering Mathematics 1</option>
+      <option value="DBM20173">DBM 20173 — Engineering Mathematics 2</option>
+      <option value="FB20154">FB 20154 — Mathematics 1</option>
+    </select>
+  </div>
+
+  <div class="section-title" id="rm-title">Topik Rancangan Mengajar — DBM 10163 (Engineering Mathematics 1)</div>
+  <div class="summary-table">
+    <table>
+      <thead>
+        <tr><th>Minggu</th><th>Topik / Sub-Topik</th><th>CLO</th><th>PLO</th><th>Jam</th></tr>
+      </thead>
+      <tbody id="rm-tbody">
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ FOOTER ════════════════════════════════════════════════════════= -->
+<footer>SMART PdP JMSK &nbsp;|&nbsp; Sesi I, 2026/2027 &nbsp;|&nbsp; Jabatan Matematik, Sains &amp; Komputer &nbsp;|&nbsp; Data: PELAJAR DPC 1B.xlsx, PELAJAR DPE 1A.xlsx, PELAJAR FTV 1E.xlsx, RM DBM10163.xlsx, RM DBM20173.xlsx, RM FB20154.xlsx</footer>
+
+<!-- ══ SCRIPTS ════════════════════════════════════════════════════════ -->
+<script>
+// ── Tab navigation ────────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ── Attendance data ───────────────────────────────────────────────────
+const students = [
+  // DPC 1B
+  {bil:1,  reg:'33DPC26F1037', name:'Nur Liyana Safiyah bt Mohd Haris',          kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:2,  reg:'33DPC26F1038', name:'Nur Azwa Safrina bt Mohd Syamsul',           kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:3,  reg:'33DPC26F1040', name:'Nurul Arrissah bt Mohd Redzuan',             kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:4,  reg:'33DPC26F1041', name:'Nur Azwa Safrina bt Nazrulhuzaionn',         kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:5,  reg:'33DPC26F1042', name:'Noor Farzana Qaisara Wafiqah bt Mohd',       kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:6,  reg:'33DPC26F1044', name:'Vinetha a/p Robert',                         kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:7,  reg:'33DPC26F1045', name:'Nur Annis Qistina bt Mazlan',                kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:8,  reg:'33DPC26F1046', name:'Nur Aina Batrisya Hushahire bt Abdullah',    kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:9,  reg:'33DPC26F1047', name:'Nursyafiqah Allisyia Maisarah bt Alhisba',   kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:10, reg:'33DPC26F1048', name:'Wan Faris Hamizan bin Wan Azman',            kelas:'DPC 1B', hadir:26, sesi:28},
+  {bil:11, reg:'33DPC26F1049', name:'Muhammad Al Ghazali bin Roslani',            kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:12, reg:'33DPC26F1050', name:'Danish Uzair bin Saifol',                    kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:13, reg:'33DPC26F1051', name:'Muhammad Farish Irfan bin Khairulrizat',     kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:14, reg:'33DPC26F1052', name:'Nur Aerissya Husna bt Azrulsahpudin',        kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:15, reg:'33DPC26F1053', name:'Nik Nur Humaira bt Nik Hussin Azmi',         kelas:'DPC 1B', hadir:26, sesi:28},
+  {bil:16, reg:'33DPC26F1055', name:'Mohamad Danish Faris bin Abdullah',          kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:17, reg:'33DPC26F1057', name:'Muhammad Zulkhairi bin Rooslan',             kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:18, reg:'33DPC26F1058', name:'Ariff Aisy Ardabily bin Mohd Hariffein',     kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:19, reg:'33DPC26F1060', name:'Muhamad Hazim bin Rozlam',                   kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:20, reg:'33DPC26F1061', name:'Muhammad Adib Farhan bin Abdul Rahman',      kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:21, reg:'33DPC26F1064', name:'Pengiran Safiy bin Awang Sofian',            kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:22, reg:'33DPC26F1065', name:'Muhammad Amsyar bin Mohd Tammizi',           kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:23, reg:'33DPC26F1067', name:'Mohamad Hadif Shah bin Mohd Shahizam',       kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:24, reg:'33DPC26F1068', name:'Muhammad Zaki bin Alwi',                     kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:25, reg:'33DPC26F1069', name:'Muhammad Faheem Danish bin Faisal',          kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:26, reg:'33DPC26F1070', name:'Subbhashmurugan a/l Murugan',                kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:27, reg:'33DPC26F1072', name:'Wan Muhammad Farish bin Mohd Shamsul',       kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:28, reg:'33DPC26F1073', name:'Muhammad Firhan bin Mohd Rahim',             kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:29, reg:'33DPC26F1074', name:'Khairul Aqil bin Khairulruzi',               kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:30, reg:'33DPC26F1075', name:'Muhammad Arif Aiman bin Mohd Sudirman',      kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:31, reg:'33DPC26F1076', name:'Abdullah Fahmi bin Muhammad Nazri',          kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:32, reg:'33DPC26F1077', name:'Aidil Mukminin bin Abdullah',                kelas:'DPC 1B', hadir:26, sesi:28},
+  {bil:33, reg:'33DPC26F1078', name:'Dhashsmend Sarangabani',                     kelas:'DPC 1B', hadir:27, sesi:28},
+  {bil:34, reg:'33DPC26F1079', name:'Fadzrill Noor Muhammad bin Yusri',           kelas:'DPC 1B', hadir:25, sesi:28},
+  {bil:35, reg:'33DPC26F1080', name:'Hedzri bin Hedzir',                          kelas:'DPC 1B', hadir:28, sesi:28},
+  {bil:36, reg:'33DPC26F1081', name:'Kavinesshwaren a/l Rahkumar',                kelas:'DPC 1B', hadir:28, sesi:28},
+  // DPE 1A
+  {bil:1,  reg:'33DPE26F1001', name:'Nur Syazwani Fatin bt Shahrol Anuar',        kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:2,  reg:'33DPE26F1002', name:'Hana Humaira bt Abdul Aziz',                 kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:3,  reg:'33DPE26F1003', name:'Muhammad Danish Hafizi bin Mohd Zaidy',      kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:4,  reg:'33DPE26F1004', name:'Afiq Azizuddin bin Sazly Azizuddin',         kelas:'DPE 1A', hadir:27, sesi:28},
+  {bil:5,  reg:'33DPE26F1005', name:'Mohamad Amirul Hakimi bin Shahrunizam',      kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:6,  reg:'33DPE26F1006', name:'Nur Auni Qistina bt Shahbudin',              kelas:'DPE 1A', hadir:27, sesi:28},
+  {bil:7,  reg:'33DPE26F1007', name:'Harivashinii a/p Kumaresan',                 kelas:'DPE 1A', hadir:26, sesi:28},
+  {bil:8,  reg:'33DPE26F1008', name:'Afiq Ikmal bin Azman',                       kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:9,  reg:'33DPE26F1009', name:'Danish Izuddin bin Azrifaizal',              kelas:'DPE 1A', hadir:27, sesi:28},
+  {bil:10, reg:'33DPE26F1010', name:'Yam Yuan He',                                kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:11, reg:'33DPE26F1011', name:'Muhammad Azril Izwan bin Abdullah',          kelas:'DPE 1A', hadir:26, sesi:28},
+  {bil:12, reg:'33DPE26F1012', name:'Agen Naidu a/l M.Krishnan',                  kelas:'DPE 1A', hadir:27, sesi:28},
+  {bil:13, reg:'33DPE26F1013', name:'Ahmad Syahmie Adam bin Azmi',                kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:14, reg:'33DPE26F1014', name:'Muhammad Azzif bin Azree',                   kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:15, reg:'33DPE26F1015', name:'Ahmad Fahim Yahya bin Annuar',               kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:16, reg:'33DPE26F1016', name:'Muhammad Hafiy Syahmi bin Rosjalal',         kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:17, reg:'33DPE26F1017', name:'Muhammad Qayyim Umair bin Khairul',          kelas:'DPE 1A', hadir:26, sesi:28},
+  {bil:18, reg:'33DPE26F1018', name:'Muhammad Izz Zharfan bin Mohd Fatly',        kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:19, reg:'33DPE26F1019', name:'Mohamad Ammar bin Samian',                   kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:20, reg:'33DPE26F1021', name:'Amni Raudhah bt Ahmad Rifaie',               kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:21, reg:'33DPE26F1025', name:'Siti Nur Fasha Atiqah',                      kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:22, reg:'33DPE26F1027', name:'Zukayra Azira bt Zulizzi',                   kelas:'DPE 1A', hadir:27, sesi:28},
+  {bil:23, reg:'33DPE26F1029', name:'Nishanthini a/p Shanmugam',                  kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:24, reg:'33DPE26F1030', name:'Aqmar Damia Yuzreen bt Abdul Haddy',         kelas:'DPE 1A', hadir:28, sesi:28},
+  {bil:25, reg:'33DPE26F1031', name:'Nur Aqilah Maisarah bt Mohd Zamry',          kelas:'DPE 1A', hadir:27, sesi:28},
+  // FTV 1E
+  {bil:1,  reg:'33FTV26F1135', name:'Putera Imtiaz Putera Nazrul',                kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:2,  reg:'33FTV26F1136', name:'Harish Vikram a/l Bharatwaja',               kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:3,  reg:'33FTV26F1137', name:'Syaza Shafiqah bt Shamsul Bahri',            kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:4,  reg:'33FTV26F1138', name:'Aisyah bt Abd Rahim',                        kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:5,  reg:'33FTV26F1139', name:'Muhammad Amirul Hakim bin Abdul Aziz',       kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:6,  reg:'33FTV26F1140', name:'Rayyan Iskandar bin Bukhari',                kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:7,  reg:'33FTV26F1141', name:'Muhammad Zaqwan Harith bin Abdullah',        kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:8,  reg:'33FTV26F1142', name:'Anwar Iskandar bin Mohd Nizam',              kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:9,  reg:'33FTV26F1143', name:'Siti Insyirah bt Mohd Zaidi',                kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:10, reg:'33FTV26F1144', name:'Nurfarahqadisah bt Abd Wahid',               kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:11, reg:'33FTV26F1145', name:'Muhammad Ilman Asyraf bin Sharfudhin',       kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:12, reg:'33FTV26F1146', name:'Iris Nur Sofia bt Norazri',                  kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:13, reg:'33FTV26F1147', name:'Luqman Nurhadi bin Azmi',                    kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:14, reg:'33FTV26F1148', name:'Nurhamizah bt Hisamudin',                    kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:15, reg:'33FTV26F1149', name:'Fareez Aiman bin Fazelin',                   kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:16, reg:'33FTV26F1151', name:'Muhammad Adam Hariz bin Shahnizam',          kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:17, reg:'33FTV26F1152', name:'Muhamad Aqil Arsyad bin Mohamad Khairul Azmi', kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:18, reg:'33FTV26F1153', name:'Rasyad Ammar Hasif bin Ruhizam',             kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:19, reg:'33FTV26F1154', name:'Ahmad Fahd bin Ahmad Azli',                  kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:20, reg:'33FTV26F1155', name:'Syahmi Nur Damia bt Shafie',                 kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:21, reg:'33FTV26F1156', name:'Muhammad Auf Muzhaffar bin Azmi',            kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:22, reg:'33FTV26F1157', name:'Mohammad Arfan Husmie bin Hasmadi',          kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:23, reg:'33FTV26F1158', name:'Alif Al-Harraz bin Azman',                   kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:24, reg:'33FTV26F1159', name:'Ahmed Fayyadh Al Ameen bin Mohamad Sani',   kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:25, reg:'33FTV26F1160', name:'Kavinaa Sri a/p Thiaran',                    kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:26, reg:'33FTV26F1161', name:'Danish Naufal bin Mohamad Tajudin',          kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:27, reg:'33FTV26F1162', name:'Muhammad Dhia Irsyad bin Abd Aziz',          kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:28, reg:'33FTV26F1163', name:'Sivian Andrew Kuintin',                      kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:29, reg:'33FTV26F1164', name:'Harlon Hans Henry',                          kelas:'FTV 1E', hadir:28, sesi:28},
+  {bil:30, reg:'33FTV26F1165', name:'Nor Akmal bt Abdullah',                      kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:31, reg:'33FTV26F1166', name:'Ammar Zulhaiqal bin Mohamad Nasron',         kelas:'FTV 1E', hadir:27, sesi:28},
+  {bil:32, reg:'33FTV26F1167', name:'Prassan a/l Bhaskar',                        kelas:'FTV 1E', hadir:27, sesi:28},
+];
+
+function pctBadge(p) {
+  const cls = p >= 95 ? 'badge-green' : p >= 80 ? 'badge-blue' : 'badge-orange';
+  return `<span class="badge ${cls}">${(p*100).toFixed(1)}%</span>`;
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('att-tbody');
+  tbody.innerHTML = data.map(s => {
+    const pct = s.hadir / s.sesi;
+    return `<tr>
+      <td>${s.bil}</td>
+      <td>${s.reg}</td>
+      <td>${s.name}</td>
+      <td><span class="badge badge-blue">${s.kelas}</span></td>
+      <td>${s.hadir}/${s.sesi}</td>
+      <td>${pctBadge(pct)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filterTable() {
+  const kelas = document.getElementById('filter-kelas').value;
+  const nama = document.getElementById('filter-nama').value.toLowerCase();
+  const filtered = students.filter(s =>
+    (!kelas || s.kelas === kelas) &&
+    (!nama || s.name.toLowerCase().includes(nama))
+  );
+  renderTable(filtered);
+}
+
+renderTable(students);
+
+// ── Charts ────────────────────────────────────────────────────────────
+const labels = ['Quiz 1','Quiz 2','EOC 1','EOC 2','EOC 3','Disc 1','Disc 2','Theory Test'];
+const dpc = [76, 85, 80, 88, 85, 93, 96, 57];
+const dpe = [73, 83, 92, 87, 93, 99, 99, 57];
+const ftv = [71, 93, 96, 99, 0,  90, 88, 66];
+
+const colorDPC = '#1F4E79';
+const colorDPE = '#2E75B6';
+const colorFTV = '#70AD47';
+
+// Chart 1 — PB comparison bar
+new Chart(document.getElementById('chartPB'), {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [
+      { label: 'DPC 1B', data: dpc, backgroundColor: colorDPC + 'cc' },
+      { label: 'DPE 1A', data: dpe, backgroundColor: colorDPE + 'cc' },
+      { label: 'FTV 1E', data: ftv, backgroundColor: colorFTV + 'cc' },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    plugins: { legend: { position: 'bottom' } },
+    scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
+  }
+});
+
+// Chart 2 — Attendance bar
+new Chart(document.getElementById('chartHadir'), {
+  type: 'bar',
+  data: {
+    labels: ['DPC 1B','DPE 1A','FTV 1E'],
+    datasets: [{
+      label: '% Kehadiran',
+      data: [98.1, 97.9, 98.5],
+      backgroundColor: [colorDPC + 'cc', colorDPE + 'cc', colorFTV + 'cc'],
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    plugins: { legend: { display: false } },
+    scales: { y: { min: 90, max: 100, ticks: { callback: v => v + '%' } } }
+  }
+});
+
+// Charts 3–5: individual class PB trend
+function mkTrendChart(canvasId, label, data, color) {
+  new Chart(document.getElementById(canvasId), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label, data, backgroundColor: color + 'bb', borderColor: color, borderWidth: 1 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
+    }
+  });
+}
+mkTrendChart('chartPB_DPC','DPC 1B', dpc, colorDPC);
+mkTrendChart('chartPB_DPE','DPE 1A', dpe, colorDPE);
+mkTrendChart('chartPB_FTV','FTV 1E', ftv, colorFTV);
+
+// ── Rancangan Mengajar data ───────────────────────────────────────────
+const rmData = {
+  DBM10163: {
+    nama: 'DBM 10163 — Engineering Mathematics 1',
+    minggu: 14, jam: 56, clo: 3, topik: 6,
+    rows: [
+      [1,  '1.0 Basic Algebra — 1.1 Simplify algebraic expression (Add, Subtract, Multiply)', 'CLO 1, 2', 'PLO 1, 2', 4],
+      [2,  '1.0 Basic Algebra — 1.1 Simplify algebraic expression (Division, Factorization)',  'CLO 1, 2', 'PLO 1, 2', 4],
+      [3,  '1.0 Basic Algebra — 1.2 Linear &amp; Quadratic Equations',                          'CLO 1',    'PLO 1',    4],
+      [4,  '2.0 Indices, Surds &amp; Logarithm — 2.1 Laws of Indices',                          'CLO 2',    'PLO 2',    4],
+      [5,  '2.0 Indices, Surds &amp; Logarithm — 2.2 Surds &amp; 2.3 Logarithm',               'CLO 2',    'PLO 2',    4],
+      [6,  '3.0 Trigonometry — 3.1 Trigonometric Ratios &amp; Identities',                      'CLO 3',    'PLO 3',    4],
+      [7,  '3.0 Trigonometry — 3.2 Graphs of Trigonometric Functions',                          'CLO 3',    'PLO 3',    4],
+      [8,  '4.0 Coordinate Geometry — 4.1 Straight Lines &amp; Gradients',                      'CLO 1',    'PLO 1',    4],
+      [9,  '4.0 Coordinate Geometry — 4.2 Equation of a Line &amp; Locus',                      'CLO 1',    'PLO 1',    4],
+      [12, '6.0 Vectors — 6.1 Resultant of Coplanar Vectors',                                   'CLO 3',    'PLO 3',    4],
+      [13, '6.0 Vectors — 6.2 Scalar Product &amp; Applications',                               'CLO 3',    'PLO 3',    4],
+      [14, 'Ulangkaji &amp; Peperiksaan Akhir',                                                  'CLO 1–3',  'PLO 1–3',  4],
+    ]
+  },
+  DBM20173: {
+    nama: 'DBM 20173 — Engineering Mathematics 2',
+    minggu: 14, jam: 56, clo: 3, topik: 3,
+    rows: [
+      [1,  '1.0 Indices and Logarithms — 1.1 Laws of Indices &amp; Quiz 1',                                 'CLO 1, 2', 'PLO 1, 2', 4],
+      [2,  '1.0 Indices and Logarithms — 1.2 Laws of Logarithms, Equations &amp; Quiz 2 / EOC 1',           'CLO 1, 2', 'PLO 1, 2', 4],
+      [3,  '2.0 Differentiation — 2.1 Basic Rules of Differentiation (Constant, Power, Constant Multiple)', 'CLO 1, 2', 'PLO 1, 2', 4],
+      [4,  '2.0 Differentiation — 2.1 Rules (Sum, Difference, Product, Quotient, Chain)',                   'CLO 1, 2', 'PLO 1, 2', 4],
+      [5,  '2.0 Differentiation — 2.2 Trigonometric, Logarithmic &amp; Exponential Functions',              'CLO 1, 2', 'PLO 1, 2', 4],
+      [6,  '2.0 Differentiation — 2.3 Second Order Differentiation',                                        'CLO 1, 2', 'PLO 1, 2', 4],
+      [7,  '2.0 Differentiation — 2.4 Application (Gradient, Turning Points, Max/Min) &amp; Discussion 1',  'CLO 1–3',  'PLO 1, 8', 4],
+      [8,  '2.0 Differentiation — 2.4 Application (Rate of Change, Sketch Graph)',                          'CLO 3',    'PLO 8',    4],
+      [9,  '3.0 Integration — 3.1 Indefinite Integrals (Algebraic &amp; Substitution)',                     'CLO 1, 2', 'PLO 1, 2', 4],
+      [10, '3.0 Integration — 3.2 Definite Integrals &amp; 3.3 Trigonometric Functions',                    'CLO 1, 2', 'PLO 1, 2', 4],
+      [11, '3.0 Integration — 3.4 Reciprocal &amp; 3.5 Exponential &amp; Theory Test',                      'CLO 1, 2', 'PLO 1, 2', 4],
+      [12, '3.0 Integration — 3.6 Integration by Parts &amp; 3.7 Partial Fraction',                         'CLO 1, 2', 'PLO 1, 2', 4],
+      [13, '3.0 Integration — 3.8 Application (Area under Curve) &amp; EOC 3',                              'CLO 1, 2', 'PLO 1, 2', 4],
+      [14, '3.0 Integration — 3.8 Application (Volume) &amp; Discussion 2',                                 'CLO 3',    'PLO 8',    4],
+    ]
+  },
+  FB20154: {
+    nama: 'FB 20154 — Mathematics 1',
+    minggu: 18, jam: 72, clo: 3, topik: 7,
+    rows: [
+      [1,  '1.0 Indices &amp; Logarithms — 1.1 Laws of Indices &amp; Logarithms',                            'CLO 1',    'PLO 1',    4],
+      [2,  '1.0 Indices &amp; Logarithms — 1.2 Expressions &amp; Equations / Quiz 1',                        'CLO 1, 2', 'PLO 1, 2', 4],
+      [3,  '2.0 Differentiation — 2.1 Derivatives of a Function &amp; 2.2 Rules of Differentiation',        'CLO 1, 2', 'PLO 1, 2', 4],
+      [4,  '2.0 Differentiation — 2.2 Rules (sambungan)',                                                    'CLO 2',    'PLO 2',    4],
+      [5,  '2.0 Differentiation — 2.3 Trigonometric, Logarithmic &amp; Exponential Functions',              'CLO 1, 2', 'PLO 1, 2', 4],
+      [6,  '2.0 Differentiation — 2.4 Second Order, 2.5 Parametric &amp; 2.6 Implicit',                    'CLO 1',    'PLO 1',    4],
+      [7,  '2.0 Differentiation — 2.7 Partial &amp; 2.8 Total Differentiation / Tutorial 1',                'CLO 1, 2', 'PLO 1, 2', 4],
+      [8,  '3.0 Application of Differentiation — 3.1 Extremum &amp; 3.2 Rate of Changes / Test',           'CLO 2',    'PLO 2',    4],
+      [9,  '4.0 Integration — 4.1 Indefinite Integrals &amp; 4.2 Definite Integrals',                       'CLO 1',    'PLO 1',    4],
+      [10, '4.0 Integration — 4.3 Trigonometric &amp; 4.4 Reciprocal Functions',                            'CLO 1, 2', 'PLO 1, 2', 4],
+      [11, '4.0 Integration — 4.5 Exponential &amp; 4.6 Substitution &amp; 4.7 Integration by Parts',      'CLO 2',    'PLO 2',    4],
+      [12, '4.0 Integration — 4.7 By Parts (sambungan) &amp; 4.8 Partial Fraction',                         'CLO 2',    'PLO 2',    4],
+      [13, '4.0 Integration — 4.8 Partial Fraction (sambungan) / Quiz 2',                                   'CLO 1, 2', 'PLO 1, 2', 4],
+      [14, '5.0 Application of Integration — 5.1 Area &amp; 5.2 Volume / Tutorial 2',                      'CLO 1, 2', 'PLO 1, 2', 4],
+      [15, '6.0 Ordinary Differential Equations — 6.1 Intro &amp; 6.2 First Order',                         'CLO 2',    'PLO 2',    4],
+      [16, '6.0 ODE — 6.3 Second Order &amp; 6.4 Application',                                              'CLO 2, 3', 'PLO 2, 6', 4],
+      [17, '6.0 ODE — 6.4 Application (sambungan) / Presentation',                                          'CLO 3',    'PLO 6',    4],
+      [18, '7.0 Numerical Method — 7.1 &amp; 7.2 Newton-Raphson / Tutorial 3',                             'CLO 1, 2', 'PLO 1, 2', 4],
+    ]
+  },
+};
+
+function showRM(kod) {
+  const d = rmData[kod];
+  if (!d) return;
+  // Update KPI
+  document.getElementById('rm-kpi-minggu').textContent = d.minggu;
+  document.getElementById('rm-kpi-jam').textContent    = d.jam;
+  document.getElementById('rm-kpi-clo').textContent    = d.clo;
+  document.getElementById('rm-kpi-topik').textContent  = d.topik;
+  // Update title
+  document.getElementById('rm-title').textContent = 'Topik Rancangan Mengajar — ' + d.nama;
+  // Render rows
+  const tbody = document.getElementById('rm-tbody');
+  tbody.innerHTML = d.rows.map(r =>
+    `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`
+  ).join('');
+}
+
+// Init RM table on first load
+showRM('DBM10163');
+
+// ── Markah PB data ──────────────────────────────────────────────────────
+const pbData = {
+  DPC1B: {
+    label: 'DPC 1B — DBM 10163',
+    heads: ['Bil','Nama Pelajar','Quiz 1<br>/10','Quiz 2<br>/10','EOC 1<br>/30','EOC 2<br>/30','EOC 3<br>/30','Disc 1<br>/100','Disc 2<br>/100','Theory Test<br>/40'],
+    rows: [
+      [1, 'Nur Liyana Safiyah bt Mohd Haris',       6.0,  4.5,  17.0, 30.0, 30.0, 100,  92.5, 21.0],
+      [2, 'Nur Azwa Safrina bt Mohd Syamsul',        10.0, 10.0, 25.5, 23.0, 25.0, 92.5, 92.5, 37.5],
+      [3, 'Nurul Arrissah bt Mohd Redzuan',           8.5,  10.0, 25.5, 25.5, 28.5, 100,  92.5, 34.5],
+      [4, 'Nur Azwa Safrina bt Nazrulhuzaionn',       7.0,  10.0, 26.5, 28.0, 26.5, 92.5, 92.5, 35.5],
+      [5, 'Noor Farzana Qaisara Wafiqah bt Mohd',    5.0,  8.5,  28.5, 27.0, 22.0, 92.5, 92.5, 31.5],
+      [6, 'Vinetha a/p Robert',                      7.0,  8.5,  23.5, 24.5, 26.5, 100,  92.5, 23.5],
+      [7, 'Nur Annis Qistina bt Mazlan',              7.5,  8.5,  21.5, 23.5, 23.0, 92.5, 92.5, 23.5],
+      [8, 'Nur Aina Batrisya Hushahire bt Abdullah',  8.0,  8.5,  21.5, 23.0, 26.0, 100,  100,  36.5],
+      [9, 'Nursyafiqah Allisyia Maisarah bt Alhisba', 7.5,  9.5,  26.0, 26.5, 23.5, 92.5, 92.5, 35.5],
+      [10,'Wan Faris Hamizan bin Wan Azman',          8.5,  7.0,  24.5, 21.5, 26.5, 92.5, 92.5, 31.5],
+    ]
+  },
+  DPE1A: {
+    label: 'DPE 1A — DBM 10163',
+    heads: ['Bil','Nama Pelajar','Quiz 1<br>/10','Quiz 2<br>/10','EOC 1<br>/30','EOC 2<br>/30','EOC 3<br>/30','Disc 1<br>/100','Disc 2<br>/100','Theory Test<br>/40'],
+    rows: [
+      [1,  'Muhammad Fazren Danish bin Mazlan',        7.0,  9.0,  27.0, 27.0, 26.5, 100,  100,  17.0],
+      [2,  'Hana Humaira binti Abdul Aziz',            5.0,  10.0, 25.0, 22.0, 25.0, 100,  100,  38.0],
+      [3,  'Muhammad Danish Hafizi bin Mohd Zaidy',    6.0,  7.5,  29.5, 21.5, 29.0, 100,  100,   8.0],
+      [4,  'Afiq Azizuddin bin Sazly Azizuddin',       10.0, 10.0, 27.5, 27.0, 27.0, 100,  100,  31.5],
+      [5,  'Mohamad Amirul Hakimi bin Shahrunizam',    7.5,  8.5,  26.5, 28.0, 26.5, 100,  100,  28.0],
+      [6,  'Nur Auni Qistina binti Shahbudin',         3.5,  7.0,  27.5, 23.5, 26.0, 100,  100,  18.5],
+      [7,  'Harivashinii a/p Kumaresan',               8.0,  10.0, 29.5, 26.0, 30.0, 100,  100,  34.0],
+      [8,  'Afiq Ikmal bin Azman',                     6.0,  7.5,  27.5, 30.0, 30.0, 100,  100,  17.0],
+      [9,  'Danish Izuddin bin Azrifaizal',             10.0, 10.0, 29.0, 26.5, 26.0, 100,  100,  17.0],
+      [10, 'Yam Yuan He',                              7.0,  10.0, 29.5, 25.0, 30.0, 100,  100,  34.0],
+    ]
+  },
+  FTV1E: {
+    label: 'FTV 1E — FB 20154',
+    heads: ['Bil','Nama Pelajar','Quiz 1<br>/10','Quiz 2<br>/10','Tutorial 1<br>/20','Tutorial 2<br>/20','Tutorial 3<br>/20','Case Study<br>/100','Test<br>/50'],
+    rows: [
+      [1,  'Pierre Issac Patrick',                        2.0,  9.0,  18.0, 20.0, 17.0, 90.0,  33.0],
+      [2,  'Intan Nur Zulaika binti Abd Rahman',           7.0,  10.0, 20.0, 20.0, 19.0, 85.0,  41.5],
+      [3,  'Muhammad Nashriq bin Mohamad Rizal',           3.0,  10.0, 20.0, 20.0, 16.0, 82.5,  31.0],
+      [4,  'Nur Izzati binti Yahya',                      8.0,  10.0, 20.0, 20.0, 19.0, 85.0,  37.0],
+      [5,  'Muhammad Amirul Hakim bin Abdul Aziz',         10.0, 10.0, 19.5, 20.0, 17.0, 85.0,  38.5],
+      [6,  'Rayyan Iskandar bin Bukhari',                  10.0, 10.0, 20.0, 19.0, 17.0, 90.0,  42.0],
+      [7,  'Muhammad Zaqwan Harith bin Abdullah',          10.0, 10.0, 20.0, 20.0, 17.0, 82.5,  40.5],
+      [8,  'Anwar Iskandar bin Mohd Nizam',                1.0,  10.0, 20.0, 20.0, 16.0, 92.5,  28.5],
+      [9,  'Siti Insyirah binti Mohd Zaidi',               4.0,  6.0,  20.0, 19.0, 18.0, 100.0, 35.0],
+      [10, 'Nurfarahqadisah binti Abd Wahid',              6.0,  10.0, 20.0, 20.0, 18.0, 85.0,  25.5],
+    ]
+  }
+};
+
+function showPB(kelas) {
+  const d = pbData[kelas];
+  if (!d) return;
+  document.getElementById('pb-title').textContent =
+    'Markah PB Pelajar — ' + d.label + ' (Sampel 10 pelajar pertama)';
+  document.getElementById('pb-thead').innerHTML =
+    '<tr>' + d.heads.map(h => '<th>' + h + '</th>').join('') + '</tr>';
+  document.getElementById('pb-tbody').innerHTML = d.rows.map(r =>
+    '<tr>' + r.map(v => '<td>' + v + '</td>').join('') + '</tr>'
+  ).join('');
+}
+
+// Init PB table on first load
+showPB('DPC1B');
+</script>
+</body>
+</html>
